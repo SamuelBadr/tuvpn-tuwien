@@ -8,8 +8,8 @@ macOS Keychain.
 
 ## Setup
 
-Requires Homebrew's `openconnect` (`brew install openconnect`) for the first
-build, and `~/.local/bin` on your `PATH`.
+Requires Apple Silicon Homebrew's `openconnect` (`brew install openconnect`),
+from which every install builds its runtime, and `~/.local/bin` on your `PATH`.
 
 ```sh
 git clone https://github.com/SamuelBadr/tuvpn-tuwien.git
@@ -25,8 +25,9 @@ security add-generic-password -a you@tuwien.ac.at -s 'TUWien VPN Password' -w
 security add-generic-password -a you@tuwien.ac.at -s 'TUWien VPN TOTP Seed' -w
 ```
 
-Then `tuvpn doctor` and `tuvpn connect`. To update, `git pull` and re-run
-`sudo ./install.sh`.
+Then `tuvpn doctor` and `tuvpn connect`. To update, `brew upgrade openconnect`,
+`git pull`, and re-run `sudo ./install.sh`; it rebuilds the runtime (picking up
+GnuTLS security fixes) and stops a running session, so reconnect afterwards.
 
 ## Commands
 
@@ -55,7 +56,7 @@ supervisor is needed.
 - **Privileges.** `install.sh` installs a root-owned controller
   (`/usr/local/sbin/tuwien-vpnctl`), a passwordless sudo rule for exactly that
   file, and a root-owned copy of OpenConnect and its libraries
-  (`/usr/local/libexec/tuwien-openconnect-9.21/`) built from Homebrew by
+  (`/usr/local/libexec/tuwien-openconnect/`) built from Homebrew by
   `vendor_runtime.py`. Nothing user-writable runs as root.
 - **Reconnection.** OpenConnect retries transport failures, Wi-Fi changes, and
   sleep/wake for up to 24 hours over HTTPS/CSTP (DTLS is disabled because the

@@ -45,11 +45,16 @@ internet connectivity is never affected by a VPN crash.
   `/opt/homebrew/etc/gnutls/` policy file and CA bundle, both user-writable, so
   the controller sets `GNUTLS_SYSTEM_PRIORITY_FILE=/dev/null` and passes
   `--no-system-trust` with `--cafile=/etc/ssl/cert.pem`.
-- The controller runs with `LC_ALL=C`, so the root process never loads message
-  catalogs from the Homebrew tree.
+- macOS sudo passes `HOME`, `LANG`, `LC_*`, `TZ` and more through, so the
+  controller first re-executes itself with an empty environment (`HOME=/var/root`,
+  fixed `PATH`, `LC_ALL=C`). Root tools then never read user files such as
+  `~/.digrc`, and never load message catalogs from the Homebrew tree.
 - Homebrew Mach-O dependencies are copied, relocated, ad-hoc signed, and
   installed root-owned. Runtime validation rejects remaining Homebrew load
-  commands.
+  commands. p11-kit's compiled config and module paths are redirected to
+  root-owned locations that do not exist, so it loads no PKCS#11 modules.
+- `install.sh` rebuilds the runtime from current Homebrew every time, so GnuTLS
+  security fixes reach the root-run copy on the next install.
 - PID ownership is validated by executable path and TU host before sending any
   signal, preventing stale PID reuse from killing an unrelated process.
 - The TOTP seed is supplied via an inherited descriptor rather than

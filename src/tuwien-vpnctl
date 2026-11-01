@@ -1,20 +1,25 @@
 #!/bin/bash
 set -euo pipefail
-PATH='/usr/bin:/bin:/usr/sbin:/sbin'
-export PATH
-# Stable tool output for parsing, and no message catalogs from the user-owned
-# Homebrew tree the runtime was copied from.
-export LC_ALL=C
 
 # TU Wien OpenConnect control helper for macOS.
 # This file is root-owned and is the only privileged control plane used by the
 # user-facing CLI. Keep all executable paths fixed and root-owned.
 
 readonly SELF='/usr/local/sbin/tuwien-vpnctl'
+
+# macOS sudo keeps HOME, LANG, LC_*, TZ and more, so tools run as root would
+# read user-controlled files such as ~/.digrc. Restart with a minimal
+# environment. LC_ALL=C gives stable tool output and keeps root from loading
+# message catalogs from the user-owned Homebrew tree. stdin passes through.
+if [[ "${TUVPN_CLEAN_ENV:-}" != 1 ]]; then
+  exec /usr/bin/env -i TUVPN_CLEAN_ENV=1 PATH='/usr/bin:/bin:/usr/sbin:/sbin' \
+    HOME=/var/root LC_ALL=C /bin/bash "$SELF" "$@"
+fi
+
 readonly AUTHGROUP='1_TU_getunnelt'
 readonly HOST='vpn.tuwien.ac.at'
-readonly OPENCONNECT='/usr/local/libexec/tuwien-openconnect-9.21/bin/openconnect'
-readonly VPNC_SCRIPT='/usr/local/libexec/tuwien-openconnect-9.21/scripts/vpnc-script'
+readonly OPENCONNECT='/usr/local/libexec/tuwien-openconnect/bin/openconnect'
+readonly VPNC_SCRIPT='/usr/local/libexec/tuwien-openconnect/scripts/vpnc-script'
 
 readonly PIDFILE='/var/run/openconnect-tuwien.pid'
 readonly LOCK_FILE='/var/run/tuwien-vpnctl.lck'
@@ -84,8 +89,9 @@ vpn_healthcheck() {
 system_resolves_vpn_host() {
   # OpenConnect resolves through macOS getaddrinfo(). alarm() bounds a hung
   # resolver (e.g. a stale supplemental DNS entry) inside the one process.
-  perl -MSocket -e 'alarm shift; my ($err) = Socket::getaddrinfo(shift, 443); exit($err ? 1 : 0)' \
-    "$RESOLVE_TIMEOUT" "$HOST" >/dev/null 2>&1
+  # The outer 2>/dev/null hides bash's "Alarm clock" notice when it fires.
+  { perl -MSocket -e 'alarm shift; my ($err) = Socket::getaddrinfo(shift, 443); exit($err ? 1 : 0)' \
+    "$RESOLVE_TIMEOUT" "$HOST" >/dev/null; } 2>/dev/null
 }
 
 resolve_vpn_host_public_ipv4() {
@@ -337,11 +343,11 @@ openconnect_cmd() {
 }
 
 wait_for_status_up() {
-  local elapsed=0
-  while (( elapsed < CONNECT_TIMEOUT )); do
+  # A deadline rather than a counter: each status check can itself take seconds.
+  local deadline=$((SECONDS + CONNECT_TIMEOUT))
+  while (( SECONDS < deadline )); do
     [[ "$(status || true)" == up ]] && return 0
     sleep 1
-    elapsed=$((elapsed + 1))
   done
   return 1
 }
@@ -364,6 +370,8 @@ connect_impl() {
     if [[ -n "$host_ip" ]]; then
       log "System resolver cannot resolve $HOST; using $host_ip from public DNS."
       resolve="--resolve=${HOST}:${host_ip}"
+    else
+      log "Neither the system resolver nor public DNS resolves $HOST; trying anyway."
     fi
   fi
 
@@ -437,6 +445,7 @@ main() {
         connect_impl
       else
         teardown
+        echo 'TUvpn: disconnected'
       fi
       ;;
     doctor) doctor ;;
