@@ -25,8 +25,9 @@ default_gw6() {
 
 # Keep the encrypted connection to the VPN server on the physical network.
 set_gateway_route() {
-	# Replace, never keep, an existing host route: after a network change it
-	# points at the old network's gateway and every reconnect fails with EINVAL.
+	# Delete any existing host route first: after a network change it points at
+	# the old network's gateway, and keeping it made every reconnect fail with
+	# EINVAL.
 	case "$VPNGATEWAY" in
 	*:*)	route -n delete -inet6 -host "$VPNGATEWAY" >/dev/null 2>&1
 		route add -inet6 -host "$VPNGATEWAY" "$(default_gw6)" ;;

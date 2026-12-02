@@ -1,16 +1,15 @@
-# tuvpn — TU Wien split-tunnel VPN for macOS
+# tuvpn: TU Wien split-tunnel VPN for macOS
 
-A macOS-native replacement for Cisco Secure Client, built around OpenConnect
-and TU Wien's AnyConnect-compatible endpoint. Split tunnel only: TU traffic goes
-through the VPN, everything else stays on your normal connection. **No
-credentials live in this repo** — your password and TOTP seed stay in your own
-macOS Keychain.
+tuvpn replaces Cisco Secure Client with OpenConnect, talking to TU Wien's
+AnyConnect-compatible server. It only sets up the split tunnel: TU traffic goes
+through the VPN and everything else uses your normal connection. The repo holds
+no credentials; your password and TOTP seed stay in your own macOS Keychain.
 
 ## Setup
 
-Requires Apple Silicon Homebrew's `openconnect` (`brew install openconnect`),
-from which every install builds its runtime. `tuvpn` is installed to
-`/usr/local/bin`, which macOS already has on your `PATH`.
+You need Apple Silicon Homebrew with `openconnect` (`brew install openconnect`),
+because every install builds tuvpn's runtime from it. The installer puts
+`tuvpn` in `/usr/local/bin`, which macOS already has on your `PATH`.
 
 ```sh
 git clone https://github.com/SamuelBadr/tuvpn-tuwien.git
@@ -18,59 +17,67 @@ cd tuvpn-tuwien
 sudo ./install.sh
 ```
 
-Store your secrets in the login Keychain (each command prompts for the value).
-Use your own account; `tuvpn` reads it back from these items:
+Store your password and TOTP seed in the login Keychain under your own TU
+account. Each command prompts for the value, and `tuvpn` reads the account name
+back from these items:
 
 ```sh
 security add-generic-password -a you@tuwien.ac.at -s 'TUWien VPN Password' -w
 security add-generic-password -a you@tuwien.ac.at -s 'TUWien VPN TOTP Seed' -w
 ```
 
-Then `tuvpn doctor` and `tuvpn connect`. To update, `brew upgrade openconnect`,
-`git pull`, and re-run `sudo ./install.sh`; it rebuilds the runtime (picking up
-GnuTLS security fixes) and stops a running session, so reconnect afterwards.
+Then run `tuvpn doctor` and `tuvpn connect`.
+
+To update, run `brew upgrade openconnect`, `git pull` and `sudo ./install.sh`.
+The installer rebuilds the runtime, which picks up GnuTLS security fixes, and
+stops a running session, so reconnect afterwards.
 
 ## Commands
 
 ```sh
-tuvpn connect      # 1_TU_getunnelt — only TU traffic is tunneled
+tuvpn connect      # 1_TU_getunnelt: only TU traffic is tunneled
 tuvpn disconnect   # clean disconnect and DNS restoration
 tuvpn status       # up, degraded, or down
-tuvpn doctor       # check runtime, Keychain, server, and secret handling
+tuvpn doctor       # check runtime, Keychain and server
 tuvpn logs         # show current-session OpenConnect output
 ```
 
-`connect` first stops any existing session and cleans stale VPN routes/DNS, then
-either ends with a healthy tunnel or leaves nothing behind. It never retries on
-its own, so a failure costs one login attempt; just run it again. `disconnect`
-performs the same cleanup, so no separate repair command or background
-supervisor is needed.
+`connect` first stops any existing session and removes stale VPN routes and DNS
+entries. It then either ends with a working tunnel or leaves nothing behind. It
+never retries on its own, so a failure costs one login attempt; run it again.
+`disconnect` does the same cleanup, so there is no separate repair command.
 
 ## How it works
 
-- **Credentials.** `tuvpn` reads the account, password and TOTP seed from your
-  login Keychain as your normal user and passes them to the root controller
-  over stdin. OpenConnect receives the password over stdin and the TOTP seed
-  through an inherited file descriptor, so no secret appears in config files,
-  logs, environment variables, or process arguments. Run `tuvpn` as your
-  normal user, not through `sudo`, so it can read the Keychain.
-- **Privileges.** `install.sh` installs a root-owned controller
-  (`/usr/local/sbin/tuwien-vpnctl`), a passwordless sudo rule for exactly that
-  file, and a root-owned copy of OpenConnect and its libraries
-  (`/usr/local/libexec/tuwien-openconnect/`) built from Homebrew by
-  `vendor_runtime.py`. Nothing user-writable runs as root.
-- **Reconnection.** When the link dies (Wi-Fi change, sleep/wake, outage),
-  OpenConnect tries one immediate reconnect; if that fails it exits and removes
-  the tunnel's routes and DNS, and `tuvpn status` says `down`. Run
-  `tuvpn connect` again. After a Wi-Fi switch that attempt can hang for about
-  two minutes, during which `status` says `degraded`; `tuvpn connect` works
-  right away anyway, because it first stops the stuck session. It uses HTTPS/CSTP only (DTLS is disabled because the
-  current network path corrupts its packets).
-- **DNS.** The bundled `vpnc-script` sends `*.tuwien.ac.at` to TU DNS through
-  macOS's volatile `scutil` Dynamic Store only. It never writes persistent DNS
-  settings, so a crash cannot leave Wi-Fi pointed at unreachable TU resolvers.
-- **Logs.** OpenConnect's output goes to the root-only
-  `/var/run/tuwien-vpn/openconnect.log`, truncated at each connect. On a failed
-  connect the last 30 lines are shown.
+`tuvpn` runs as your normal user, reads the account, password and TOTP seed from
+your login Keychain, and passes them over stdin to a root-owned controller.
+OpenConnect gets the password over stdin and the TOTP seed through an inherited
+file descriptor, so no secret appears in config files, logs, environment
+variables or process arguments. Run `tuvpn` as yourself, not through `sudo`,
+because only you can read your login Keychain.
 
-See [DESIGN.md](DESIGN.md) for the reasoning behind these choices.
+`install.sh` installs three root-owned pieces: the controller
+(`/usr/local/sbin/tuwien-vpnctl`), a passwordless sudo rule for that one file,
+and a copy of OpenConnect and its libraries
+(`/usr/local/libexec/tuwien-openconnect/`) that `vendor_runtime.py` builds from
+Homebrew. Your user can't modify anything that runs as root.
+
+When the link dies (a Wi-Fi change, sleep, an outage), OpenConnect tries to
+reconnect once. If that fails, it exits and removes the tunnel's routes and DNS
+entries, and `tuvpn status` says `down`; run `tuvpn connect` again. After a
+Wi-Fi switch the attempt can hang for about two minutes, with `status` saying
+`degraded` in the meantime. `tuvpn connect` works right away anyway, because it
+stops the stuck session first. OpenConnect carries data over HTTPS (CSTP) only;
+DTLS is off because the current network path corrupts its packets.
+
+The bundled `vpnc-script` sends lookups for the domains TU's server names
+(currently `tuwien.ac.at` and `tuwien.at`) to TU's DNS servers, through a
+volatile entry in macOS's `scutil` Dynamic Store. It never writes persistent DNS
+settings, so a crash can't leave your Wi-Fi pointed at TU resolvers it can't
+reach.
+
+OpenConnect's output goes to `/var/run/tuwien-vpn/openconnect.log`, which only
+root can read; `tuvpn logs` shows it. Each connect truncates the log, and a
+failed connect prints its last 30 lines.
+
+[DESIGN.md](DESIGN.md) explains why tuvpn is built this way.

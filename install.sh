@@ -99,9 +99,8 @@ visudo -cf "$SUDOERS_FILE.tmp" || { rm -f "$SUDOERS_FILE.tmp"; echo 'sudoers syn
 # --- 6. Install the user-facing wrapper -----------------------------------
 /usr/bin/install -o root -g wheel -m 755 "$TUVPN_SOURCE" "$TUVPN_DEST"
 
-# Remove files from older installations. No background supervisor is needed:
-# OpenConnect handles transport reconnects; the controller cleans stale state
-# before connect and during disconnect.
+# Remove what older installations left behind, including their background
+# watchdog, which the controller's cleanup in connect and disconnect replaced.
 /bin/launchctl bootout "gui/$TARGET_UID/at.tuwien.vpn-watchdog" 2>/dev/null || true
 /bin/rm -f "$USER_BIN/tuvpn" "$USER_BIN/tuwien-vpn-watchdog" \
   "$TARGET_HOME/Library/LaunchAgents/at.tuwien.vpn-watchdog.plist" \

@@ -16,7 +16,7 @@ Commands:
   connect            Connect using 1_TU_getunnelt (TU traffic only)
   disconnect         Disconnect cleanly and restore DNS
   status             Print up, degraded, or down
-  doctor             Check runtime, Keychain entries, server, and secret handling
+  doctor             Check runtime, Keychain entries and server
   logs               Show recent OpenConnect log output
   help               Show this help
 EOF

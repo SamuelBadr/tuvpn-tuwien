@@ -44,7 +44,7 @@ readonly DPD_INTERVAL=30
 readonly PUBLIC_DNS_SERVERS='1.1.1.1 8.8.8.8'
 
 # Credentials for one connect run, set once from stdin by read_credentials().
-# Shell variables only - never argv, environment, or files.
+# They live in shell variables only, never in argv, the environment or files.
 USER_EMAIL=''
 TUW_PASS=''
 TUW_SEED=''
@@ -264,8 +264,8 @@ external_trusted() {
 }
 
 verify_split_tunnel() {
-  # The one property this tool promises: TU traffic via the tunnel, everything
-  # else via the physical network.
+  # TU traffic must go through the tunnel and everything else through the
+  # physical network.
   local iface_tu iface_public
   iface_tu=$(route_iface "$VPN_DNS_IP")
   iface_public=$(route_iface 1.1.1.1)
@@ -338,7 +338,7 @@ openconnect_cmd() {
 }
 
 wait_for_status_up() {
-  # A deadline rather than a counter: each status check can itself take seconds.
+  # Each status check can itself take seconds, so count time, not iterations.
   local deadline=$((SECONDS + CONNECT_TIMEOUT))
   while (( SECONDS < deadline )); do
     [[ "$(status || true)" == up ]] && return 0
@@ -347,9 +347,9 @@ wait_for_status_up() {
   return 1
 }
 
-# Ends either with a healthy split tunnel or with nothing left behind. There is
-# deliberately no automatic retry: each attempt spends a login (and possibly a
-# TOTP code), and repeated failures could lock the TU account.
+# Ends either with a healthy split tunnel or with nothing left behind. It never
+# retries on its own: each attempt spends a login (and possibly a TOTP code),
+# and repeated failures could lock the TU account.
 connect_impl() {
   local host_ip resolve=''
   if [[ "$(status || true)" == up ]]; then
