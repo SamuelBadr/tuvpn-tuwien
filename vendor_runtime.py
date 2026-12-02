@@ -10,8 +10,7 @@ runtime is installed root-owned by install.sh.
 
 from __future__ import annotations
 
-import hashlib
-import json
+import filecmp
 from pathlib import Path
 import re
 import shutil
@@ -95,14 +94,6 @@ def collect_runtime(starts: Iterable[Path]) -> List[Path]:
     return sorted(seen)
 
 
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def prepare_directories() -> None:
     # Start empty so files from an older build never reach the installed runtime.
     shutil.rmtree(STAGE, ignore_errors=True)
@@ -138,7 +129,7 @@ def main() -> int:
         if source == SOURCE.resolve():
             continue
         existing = basename_sources.get(source.name)
-        if existing and existing != source and sha256(existing) != sha256(source):
+        if existing and existing != source and not filecmp.cmp(existing, source, shallow=False):
             raise RuntimeError(f"dependency basename collision: {existing} and {source}")
         basename_sources[source.name] = source
 
@@ -203,24 +194,9 @@ def main() -> int:
             raise RuntimeError(f"unrelocated dependencies in {destination}: {leaked}")
 
     version = run(str(binary_destination), "--version", capture=True).splitlines()[0]
-    manifest_path = STAGE / "manifest.json"
-    manifest = {
-        "openconnect": version,
-        "source": str(SOURCE),
-        "vpnc_source": str(VPNC_SOURCE),
-        "files": {
-            str(path.relative_to(STAGE)): sha256(path)
-            for path in sorted(
-                p for p in STAGE.rglob("*") if p.is_file() and p != manifest_path
-            )
-        },
-    }
-    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
-    manifest_path.chmod(0o644)
-
     print(STAGE)
     print(version)
-    print(f"vendored files: {len(manifest['files'])}")
+    print(f"vendored files: {len(copied)}")
     return 0
 
 

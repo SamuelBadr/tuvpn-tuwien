@@ -166,19 +166,11 @@ stop_openconnect() {
   elif pid_is_alive "$pid"; then
     log "Refusing to signal unrelated process $pid referenced by PID file."
   fi
-  # vpnc-script keys its default-route backups in /var/run/vpnc by pid, and a
-  # SIGKILL or crash skips its disconnect hook. Split mode never writes them,
-  # but sweep defensively so stale state cannot accumulate.
-  if [[ "$pid" =~ ^[0-9]+$ ]]; then
-    rm -f "/var/run/vpnc/defaultroute.${pid}" \
-          "/var/run/vpnc/defaultroute_ipv6.${pid}" \
-          "/var/run/vpnc/resolv.conf-backup.${pid}" 2>/dev/null || true
-  fi
   rm -f "$PIDFILE"
 }
 
-# Stop any session and remove whatever a crash may have left behind: routes,
-# VPN DNS state, and vpnc-script backups. disconnect is exactly this; connect
+# Stop any session and remove whatever a crash may have left behind: the
+# gateway route and VPN DNS state. disconnect is exactly this; connect
 # starts with it, so no separate repair command is needed.
 teardown() {
   stop_openconnect
@@ -407,7 +399,7 @@ server_reachable() {
 }
 
 doctor() {
-  local pid command runtime_owner runtime_mode script_owner script_mode
+  local runtime_owner runtime_mode script_owner script_mode
   runtime_owner=$(stat -f '%Su:%Sg' "$OPENCONNECT" 2>/dev/null || true)
   runtime_mode=$(stat -f '%OLp' "$OPENCONNECT" 2>/dev/null || true)
   script_owner=$(stat -f '%Su:%Sg' "$VPNC_SCRIPT" 2>/dev/null || true)
@@ -422,18 +414,6 @@ doctor() {
   echo "external_trusted=$(if external_trusted >/dev/null 2>&1; then echo yes; else echo no; fi)"
   echo "server_reachable=$(server_reachable && echo yes || echo no)"
   echo "status=$(status || true)"
-
-  pid=$(pid_from_file || true)
-  if pid_is_openconnect "$pid"; then
-    command=$(ps -p "$pid" -o command= 2>/dev/null || true)
-    if [[ "$command" == *'--token-secret=base32:'* ]]; then
-      echo 'token_argument=EXPOSED'
-    else
-      echo 'token_argument=safe'
-    fi
-  else
-    echo 'token_argument=not-running'
-  fi
 }
 
 main() {
