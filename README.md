@@ -62,7 +62,9 @@ supervisor is needed.
 - **Reconnection.** When the link dies (Wi-Fi change, sleep/wake, outage),
   OpenConnect tries one immediate reconnect; if that fails it exits and removes
   the tunnel's routes and DNS, and `tuvpn status` says `down`. Run
-  `tuvpn connect` again. It uses HTTPS/CSTP only (DTLS is disabled because the
+  `tuvpn connect` again. After a Wi-Fi switch that attempt can hang for about
+  two minutes, during which `status` says `degraded`; `tuvpn connect` works
+  right away anyway, because it first stops the stuck session. It uses HTTPS/CSTP only (DTLS is disabled because the
   current network path corrupts its packets).
 - **DNS.** The bundled `vpnc-script` sends `*.tuwien.ac.at` to TU DNS through
   macOS's volatile `scutil` Dynamic Store only. It never writes persistent DNS
