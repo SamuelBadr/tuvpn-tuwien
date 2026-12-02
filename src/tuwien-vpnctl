@@ -35,7 +35,10 @@ readonly CONNECT_TIMEOUT=30
 readonly DISCONNECT_TIMEOUT=12
 readonly LOCK_TIMEOUT=30
 readonly RESOLVE_TIMEOUT=3
-readonly RECONNECT_TIMEOUT=86400
+# One immediate reconnect attempt (covers server rekeys), then OpenConnect
+# exits and its vpnc-script disconnect hook removes routes and DNS, so a lost
+# link never leaves TU DNS pointed at a dead tunnel.
+readonly RECONNECT_TIMEOUT=0
 readonly DPD_INTERVAL=30
 
 readonly PUBLIC_DNS_SERVERS='1.1.1.1 8.8.8.8'

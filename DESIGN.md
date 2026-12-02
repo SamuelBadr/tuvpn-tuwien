@@ -4,7 +4,9 @@
 
 - Support TU Wien's split tunnel profile with mandatory MFA.
 - Keep long-lived credentials in Keychain and out of argv/files/logs.
-- Recover from ordinary transport changes without reauthentication.
+- Tear down cleanly when the link dies instead of lingering half-up: a
+  long reconnect loop leaves TU DNS pointed at a dead tunnel, so every
+  `*.tuwien.ac.at` lookup hangs.
 - Use the HTTPS/CSTP data path; DTLS is disabled because it is unreliable on
   the current network path.
 - Recover safely from process crashes without leaving default routes or DNS
@@ -19,7 +21,9 @@ scoped sudo policy. It launches a root-owned, relocated OpenConnect runtime and
 a root-owned route/DNS script. The user-facing wrapper can therefore request
 fixed operations but cannot substitute arbitrary executables or options.
 
-OpenConnect performs normal in-process reconnection. No background supervisor
+OpenConnect makes one immediate reconnect attempt (`--reconnect-timeout=0`),
+enough for server rekeys and short TCP resets. If it fails, OpenConnect exits
+and its `vpnc-script` disconnect hook removes routes and DNS. No background supervisor
 or desired-state file is needed: explicit `connect` and `disconnect` operations
 clean up stale state at their boundaries. `connect` never retries on its own:
 each attempt spends a login and a TOTP code, and a retry inside the same

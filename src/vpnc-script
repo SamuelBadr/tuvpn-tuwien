@@ -446,16 +446,23 @@ else # use route command
 		# Unlike with iproute2, there is no way to determine which current
 		# route(s) match the VPN gateway, so we simply find a default
 		# route and use its gateway.
+		# Replace, never keep, an existing host route: on attempt-reconnect it
+		# was made on the previous network, and keeping it ("File exists")
+		# made every reconnect fail with EINVAL after moving networks.
 		case "$VPNGATEWAY" in
-		*:*)	route add $route_syntax_inet6_host "$VPNGATEWAY" $route_syntax_gw "`get_ipv6_default_gw`";;
-		*)	route add -host "$VPNGATEWAY" $route_syntax_gw "`get_default_gw`";;
+		*:*)	route -n delete $route_syntax_inet6_host "$VPNGATEWAY" >/dev/null 2>&1
+			route add $route_syntax_inet6_host "$VPNGATEWAY" $route_syntax_gw "`get_ipv6_default_gw`";;
+		*)	route -n delete -host "$VPNGATEWAY" >/dev/null 2>&1
+			route add -host "$VPNGATEWAY" $route_syntax_gw "`get_default_gw`";;
 		esac
 	}
 
 	del_vpngateway_route() {
 		case "$VPNGATEWAY" in
-		*:*)	route $route_syntax_del $route_syntax_inet6_host "$VPNGATEWAY" $route_syntax_gw "`get_ipv6_default_gw`";;
-		*)	route $route_syntax_del -host "$VPNGATEWAY" $route_syntax_gw "`get_default_gw`";;
+		# By destination only: after a network change the current default
+		# gateway is no longer the one the route was added with.
+		*:*)	route -n $route_syntax_del $route_syntax_inet6_host "$VPNGATEWAY";;
+		*)	route -n $route_syntax_del -host "$VPNGATEWAY";;
 		esac
 	}
 

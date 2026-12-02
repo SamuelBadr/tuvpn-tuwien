@@ -9,7 +9,8 @@ macOS Keychain.
 ## Setup
 
 Requires Apple Silicon Homebrew's `openconnect` (`brew install openconnect`),
-from which every install builds its runtime, and `~/.local/bin` on your `PATH`.
+from which every install builds its runtime. `tuvpn` is installed to
+`/usr/local/bin`, which macOS already has on your `PATH`.
 
 ```sh
 git clone https://github.com/SamuelBadr/tuvpn-tuwien.git
