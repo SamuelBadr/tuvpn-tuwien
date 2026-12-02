@@ -59,10 +59,11 @@ supervisor is needed.
   file, and a root-owned copy of OpenConnect and its libraries
   (`/usr/local/libexec/tuwien-openconnect/`) built from Homebrew by
   `vendor_runtime.py`. Nothing user-writable runs as root.
-- **Reconnection.** OpenConnect retries transport failures, Wi-Fi changes, and
-  sleep/wake for up to 24 hours over HTTPS/CSTP (DTLS is disabled because the
-  current network path corrupts its packets). If the process dies, run
-  `tuvpn connect`.
+- **Reconnection.** When the link dies (Wi-Fi change, sleep/wake, outage),
+  OpenConnect tries one immediate reconnect; if that fails it exits and removes
+  the tunnel's routes and DNS, and `tuvpn status` says `down`. Run
+  `tuvpn connect` again. It uses HTTPS/CSTP only (DTLS is disabled because the
+  current network path corrupts its packets).
 - **DNS.** The bundled `vpnc-script` sends `*.tuwien.ac.at` to TU DNS through
   macOS's volatile `scutil` Dynamic Store only. It never writes persistent DNS
   settings, so a crash cannot leave Wi-Fi pointed at unreachable TU resolvers.

@@ -33,12 +33,13 @@ if ! id "$TARGET_USER" >/dev/null 2>&1; then
   exit 1
 fi
 TARGET_UID=$(id -u "$TARGET_USER")
-TARGET_GID=$(id -g "$TARGET_USER")
 TARGET_HOME=$(dscl . -read "/Users/$TARGET_USER" NFSHomeDirectory | sed -n 's/^NFSHomeDirectory: //p')
 [[ -d "$TARGET_HOME" ]] || { echo "No home directory for $TARGET_USER" >&2; exit 1; }
-readonly TARGET_USER TARGET_UID TARGET_GID TARGET_HOME
+readonly TARGET_USER TARGET_UID TARGET_HOME
 
+# Older installs put the wrapper here; /usr/local/bin is on every user's PATH via /etc/paths.
 readonly USER_BIN="$TARGET_HOME/.local/bin"
+readonly TUVPN_DEST='/usr/local/bin/tuvpn'
 
 echo "Installing TUvpn for user: $TARGET_USER ($TARGET_HOME)"
 
@@ -65,7 +66,7 @@ fi
 
 # --- 3. Install the root-owned OpenConnect runtime -------------------------
 /bin/rm -rf "$RUNTIME_DEST" "$OLD_RUNTIME_DEST"
-/usr/bin/install -d -o root -g wheel -m 755 /usr/local/libexec /usr/local/sbin
+/usr/bin/install -d -o root -g wheel -m 755 /usr/local/libexec /usr/local/sbin /usr/local/bin
 /usr/bin/install -d -o root -g wheel -m 755 "$RUNTIME_DEST"
 /usr/bin/ditto --noqtn "$RUNTIME_SOURCE" "$RUNTIME_DEST"
 /usr/sbin/chown -R root:wheel "$RUNTIME_DEST"
@@ -95,15 +96,14 @@ echo "$TARGET_USER ALL=(root) NOPASSWD: $CONTROLLER_DEST" > "$SUDOERS_FILE.tmp"
 visudo -cf "$SUDOERS_FILE.tmp" || { rm -f "$SUDOERS_FILE.tmp"; echo 'sudoers syntax check failed' >&2; exit 1; }
 /bin/mv -f "$SUDOERS_FILE.tmp" "$SUDOERS_FILE"
 
-# --- 6. Install the user-facing wrappers ----------------------------------
-/usr/bin/install -d -o "$TARGET_UID" -g "$TARGET_GID" -m 755 "$USER_BIN"
-/usr/bin/install -o "$TARGET_UID" -g "$TARGET_GID" -m 755 "$TUVPN_SOURCE" "$USER_BIN/tuvpn"
+# --- 6. Install the user-facing wrapper -----------------------------------
+/usr/bin/install -o root -g wheel -m 755 "$TUVPN_SOURCE" "$TUVPN_DEST"
 
 # Remove files from older installations. No background supervisor is needed:
 # OpenConnect handles transport reconnects; the controller cleans stale state
 # before connect and during disconnect.
 /bin/launchctl bootout "gui/$TARGET_UID/at.tuwien.vpn-watchdog" 2>/dev/null || true
-/bin/rm -f "$USER_BIN/tuwien-vpn-watchdog" \
+/bin/rm -f "$USER_BIN/tuvpn" "$USER_BIN/tuwien-vpn-watchdog" \
   "$TARGET_HOME/Library/LaunchAgents/at.tuwien.vpn-watchdog.plist" \
   "$TARGET_HOME/Library/Logs/tuwien-vpn-watchdog.log" \
   /var/run/tuwien-vpn.desired-state /var/run/tuwien-vpn-watchdog.state \
