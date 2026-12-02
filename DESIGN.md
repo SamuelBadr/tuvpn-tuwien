@@ -34,11 +34,19 @@ with the process, so there is no stale-lock recovery to get wrong.
 
 ## Crash recovery ordering
 
-A split-tunnel crash can leave split-include routes and volatile DNS pointing
-at a dead `utun`. The controller removes stale routes, VPN DNS state, and
-per-session `vpnc-script` backups before a new `connect`, and during `disconnect`.
-Because the physical default route is never modified in split mode, general
-internet connectivity is never affected by a VPN crash.
+A crash skips the `vpnc-script` disconnect hook. The split routes vanish with
+the `utun` device; the controller removes the stale gateway host route and VPN
+DNS state before a new `connect`, and during `disconnect`. The physical default
+route is never modified, so general internet connectivity is never affected by
+a VPN crash.
+
+## vpnc-script
+
+`src/vpnc-script` is a small macOS split-tunnel hook, replacing the generic
+upstream script (Linux, BSDs, full tunnel, resolvconf) that only ever ran one
+path here. It runs as root, so it is kept short enough to read in full.
+`test/vpnc-script.sh` dry-runs it with TU's real server settings against stub
+`route`/`ifconfig`/`scutil`/`netstat`.
 
 ## Security decisions
 
